@@ -1,0 +1,7 @@
+.git
+build
+checkpoints
+**/__pycache__
+**/*.so
+bench/results
+.pytest_cache
