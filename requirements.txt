@@ -1,0 +1,8 @@
+torch>=2.2
+numpy
+grpcio>=1.60
+protobuf>=4.25
+fastapi>=0.110
+uvicorn>=0.27
+prometheus-client>=0.20
+redis>=5.0
