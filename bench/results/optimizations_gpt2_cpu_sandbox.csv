@@ -1,0 +1,6 @@
+variant,tokens_per_s,weights_mb,top1_agreement,logit_cosine,prefill_tokens
+fp32,92.9,474.7,1.0,1.0,
+int8 weights,93.9,232.0,0.9414,0.99971,
+4-bit weights (unpacked),104.4,232.0,0.3477,0.91722,
+"shared-prefix workload, no prefix cache",42.5,,,,1024
+"shared-prefix workload, prefix cache",39.1,,,,184
