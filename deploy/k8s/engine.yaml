@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inferno-engine
+  namespace: inferno
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: inferno-engine}
+  template:
+    metadata:
+      labels: {app: inferno-engine}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: engine
+          image: inferno:latest          # replace with your registry path
+          command: ["python", "-m", "server.grpc_server"]
+          env:
+            - {name: INFERNO_MODEL, value: "/app/checkpoints/gpt2"}
+            - {name: INFERNO_TOKENIZER, value: "hf:gpt2"}
+            - {name: INFERNO_DEVICE, value: "cuda"}
+            - {name: INFERNO_DTYPE, value: "fp16"}
+            - {name: INFERNO_MAX_SLOTS, value: "64"}
+            - {name: INFERNO_MAX_QUEUE, value: "512"}
+            - {name: INFERNO_PREFIX_CACHE_MB, value: "512"}
+          ports:
+            - {name: grpc, containerPort: 50051}
+            - {name: metrics, containerPort: 9100}
+          readinessProbe:
+            tcpSocket: {port: grpc}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /metrics, port: metrics}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: "2", memory: 8Gi}
+            limits: {memory: 16Gi, nvidia.com/gpu: 1}
+          volumeMounts:
+            - {name: checkpoints, mountPath: /app/checkpoints, readOnly: true}
+      volumes:
+        - name: checkpoints
+          persistentVolumeClaim: {claimName: inferno-checkpoints}   # holds the converted model
+---
+# Headless: the gateway resolves every pod and round-robins gRPC calls itself.
+# A normal ClusterIP would pin each long-lived HTTP/2 connection to one pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: inferno-engine
+  namespace: inferno
+spec:
+  clusterIP: None
+  selector: {app: inferno-engine}
+  ports:
+    - {name: grpc, port: 50051}
+    - {name: metrics, port: 9100}

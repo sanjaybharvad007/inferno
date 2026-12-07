@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inferno-redis
+  namespace: inferno
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: inferno-redis}
+  template:
+    metadata:
+      labels: {app: inferno-redis}
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+          ports:
+            - {containerPort: 6379}
+          resources:
+            requests: {cpu: 100m, memory: 300Mi}
+            limits: {memory: 400Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inferno-redis
+  namespace: inferno
+spec:
+  selector: {app: inferno-redis}
+  ports:
+    - {port: 6379}
