@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package inferno.v1;
+
+// Token-streaming text generation.
+service Inference {
+  // Streams one chunk per generated token, then a final chunk carrying
+  // finish_reason and usage. Cancelling the call (or hitting its deadline)
+  // frees the request's batch slot within one engine step.
+  rpc Generate(GenerateRequest) returns (stream GenerateChunk);
+  rpc Health(HealthRequest) returns (HealthReply);
+}
+
+message GenerateRequest {
+  string prompt = 1;                 // text prompt, or...
+  repeated int32 prompt_ids = 2;     // ...pre-tokenized prompt (takes precedence)
+  int32 max_new_tokens = 3;          // 0 -> server default
+  float temperature = 4;             // 0 -> greedy
+  int32 top_k = 5;                   // 0 -> disabled
+  float top_p = 6;                   // 0 or 1 -> disabled
+  optional int64 seed = 7;
+  repeated int32 stop_token_ids = 8;
+  int32 priority = 9;                // higher is served first; waiting requests age upward
+}
+
+message Usage {
+  int32 prompt_tokens = 1;
+  int32 completion_tokens = 2;
+}
+
+message GenerateChunk {
+  string text = 1;                   // text delta (may be empty mid-character)
+  repeated int32 token_ids = 2;
+  string finish_reason = 3;          // set on the final chunk: "stop" | "length"
+  Usage usage = 4;                   // set on the final chunk
+}
+
+message HealthRequest {}
+
+message HealthReply {
+  bool ready = 1;
+  string model = 2;
+  string scheduler = 3;              // "native" or "python"
+  int32 max_slots = 4;
+  int32 active = 5;
+  int32 queue_depth = 6;
+}
