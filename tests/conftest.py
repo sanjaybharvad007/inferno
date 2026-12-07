@@ -6,13 +6,13 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+ROOT = Path(__file__).resolve().parents[1]
+if not (ROOT / "server/proto/inference_pb2.py").exists():  # same as `make proto`
+    from grpc_tools import protoc
+    protoc.main(["protoc", f"-I{ROOT}", f"--python_out={ROOT}", f"--grpc_python_out={ROOT}",
+                 str(ROOT / "server/proto/inference.proto")])
+
 from engine.model import GPT, PRESETS  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def _seed_everything():
-    """Every test starts from the same RNG state, so random inputs are reproducible."""
-    torch.manual_seed(1234)
 
 
 @pytest.fixture(scope="session")
