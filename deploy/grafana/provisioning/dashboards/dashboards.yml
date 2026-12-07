@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: inferno
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
