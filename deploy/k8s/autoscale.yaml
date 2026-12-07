@@ -1,0 +1,20 @@
+# Scale engine replicas on how many requests are waiting for a slot.
+# Requires KEDA (https://keda.sh) and a Prometheus that scrapes the engine pods;
+# adjust serverAddress to your Prometheus service.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: inferno-engine
+  namespace: inferno
+spec:
+  scaleTargetRef:
+    name: inferno-engine
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  cooldownPeriod: 300        # GPU pods are slow to start; do not flap
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-server.monitoring.svc.cluster.local
+        query: sum(inferno_queue_depth)
+        threshold: "8"       # add a replica per 8 queued requests
