@@ -1,0 +1,59 @@
+# Full local stack:  docker compose -f deploy/docker-compose.yml up --build
+#   gateway    http://localhost:8000   (OpenAI-compatible API)
+#   prometheus http://localhost:9090
+#   grafana    http://localhost:3000   (anonymous admin; "Inferno" dashboard is preloaded)
+services:
+  engine:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: inferno:latest
+    command: ["python", "-m", "server.grpc_server"]
+    environment:
+      INFERNO_MODEL: ${INFERNO_MODEL:-random:small-byte}
+      INFERNO_TOKENIZER: ${INFERNO_TOKENIZER:-byte}
+      INFERNO_DEVICE: ${INFERNO_DEVICE:-cpu}
+      INFERNO_DTYPE: ${INFERNO_DTYPE:-fp32}
+      INFERNO_MAX_SLOTS: ${INFERNO_MAX_SLOTS:-16}
+      INFERNO_MAX_QUEUE: 256
+      INFERNO_PREFIX_CACHE_MB: 128
+    volumes:
+      - ../checkpoints:/app/checkpoints:ro
+    ports: ["50051:50051", "9100:9100"]
+    # GPU: set INFERNO_DEVICE=cuda INFERNO_DTYPE=fp16 and uncomment
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+
+  gateway:
+    image: inferno:latest
+    command: ["uvicorn", "server.gateway:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      INFERNO_GRPC_TARGET: engine:50051
+      REDIS_URL: redis://redis:6379/0
+      INFERNO_RATE_LIMIT_PER_MIN: 600
+      INFERNO_CACHE_TTL_S: 300
+    depends_on: [engine, redis]
+    ports: ["8000:8000"]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/inferno-dashboard.json:/var/lib/grafana/dashboards/inferno-dashboard.json:ro
+    depends_on: [prometheus]
+    ports: ["3000:3000"]
